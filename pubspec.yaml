@@ -1,0 +1,28 @@
+name: mazl_ai_agent
+description: Mazl - 20-year-old female AI companion for Sir.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.2.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  google_generative_ai: ^0.4.6
+  speech_to_text: ^7.0.0
+  flutter_tts: ^4.2.0
+  flutter_overlay_window: ^0.4.5
+  permission_handler: ^11.3.1
+  shared_preferences: ^2.3.3
+  image_picker: ^1.1.2
+  url_launcher: ^6.3.1
+  path_provider: ^2.1.5
+  http: ^1.2.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
