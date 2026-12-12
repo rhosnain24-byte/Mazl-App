@@ -32,17 +32,20 @@
     #three-container { width: 100%; height: 230px; }
     #blueprint-svg-box { width: 100%; padding: 10px; background: #071930; overflow-x: auto; }
     #generated-img { display: none; width: 100%; border-radius: 16px; margin-top: 12px; }
+    .type-row { display: flex; gap: 6px; margin-top: 14px; }
+    .type-row input { flex: 1; background: #161822; border: 1px solid #333; border-radius: 20px; padding: 9px 14px; color: #fff; font-size: 13px; outline: none; }
+    .type-row button { background: #fff; color: #000; border: none; border-radius: 20px; padding: 0 16px; font-weight: bold; cursor: pointer; }
     canvas.hidden-cap, input[type="file"] { display: none; }
   </style>
 </head>
 <body>
   <div class="popup-card" id="card">
-    <div class="orbit-ring"><div class="moon-orb" id="orb" onclick="activateMazl()"></div></div>
+    <div class="orbit-ring"><div class="moon-orb" id="orb"></div></div>
     <div class="status-text" id="status">Tap the moon once to wake Mazl, Sir.</div>
     <div class="mood-text" id="mood">● Mood: Curious | Universal Knowledge Ready</div>
     <div id="cam-box">
       <video id="cam-video" autoplay playsinline></video>
-      <button class="action-btn" onclick="snapAndTranslate()">Scan & Translate Now</button>
+      <button class="action-btn" id="snap-btn">Scan & Translate Now</button>
     </div>
     <div id="app-maker-box">
       <div class="row-title">1. Choose Features (Tap to Select):</div>
@@ -61,73 +64,114 @@
         <div class="chip" onclick="selectSingle(this, 'design-row')">Glassmorphism</div>
         <div class="chip" onclick="selectSingle(this, 'design-row')">Royal Gold</div>
       </div>
-      <button class="build-btn" onclick="buildCustomAppFree()">Build & Launch Real-Time</button>
+      <button class="build-btn" id="build-btn">Build & Launch Real-Time</button>
     </div>
     <div id="studio-3d-box">
       <div id="three-container"></div>
       <div id="blueprint-svg-box"></div>
     </div>
     <img id="generated-img" alt="AI Visual" />
+    <div class="type-row">
+      <input type="text" id="manual-input" placeholder="Ya yahan likh kar hukam dein, Sir..." />
+      <button id="send-btn">Send</button>
+    </div>
   </div>
   <input type="file" id="pic-picker" accept="image/*" />
   <input type="file" id="voice-picker" accept="audio/*" />
   <input type="file" id="import-picker" accept=".json,application/json" />
   <canvas id="cam-canvas" class="hidden-cap"></canvas>
+
   <script>
     const GEMINI_API_KEY = "AQ.Ab8RN6Jk-iJAtpzbPsjtWZXvCJQX-TduCR78sSM2fl0Sv4z0Hw";
-    const orb = document.getElementById("orb"), statusEl = document.getElementById("status"), moodEl = document.getElementById("mood"), genImgEl = document.getElementById("generated-img"), camBox = document.getElementById("cam-box"), camVideo = document.getElementById("cam-video"), appMakerBox = document.getElementById("app-maker-box"), studio3dBox = document.getElementById("studio-3d-box"), threeContainer = document.getElementById("three-container"), blueprintSvgBox = document.getElementById("blueprint-svg-box"), picPicker = document.getElementById("pic-picker"), voicePicker = document.getElementById("voice-picker"), importPicker = document.getElementById("import-picker");
-    let isAwake = false, isStarted = false, currentStream = null, pendingAppIdea = "Smart App or Game", memories = JSON.parse(localStorage.getItem("mazl_memories") || "[]");
-    const savedAvatar = localStorage.getItem("mazl_avatar");
-    if (savedAvatar) orb.style.backgroundImage = `url(${savedAvatar})`;
+    const orb = document.getElementById("orb");
+    const statusEl = document.getElementById("status");
+    const moodEl = document.getElementById("mood");
+    const genImgEl = document.getElementById("generated-img");
+    const camBox = document.getElementById("cam-box");
+    const camVideo = document.getElementById("cam-video");
+    const appMakerBox = document.getElementById("app-maker-box");
+    const studio3dBox = document.getElementById("studio-3d-box");
+    const threeContainer = document.getElementById("three-container");
+    const blueprintSvgBox = document.getElementById("blueprint-svg-box");
+    const picPicker = document.getElementById("pic-picker");
+    const voicePicker = document.getElementById("voice-picker");
+    const importPicker = document.getElementById("import-picker");
+    const manualInput = document.getElementById("manual-input");
 
-    picPicker.addEventListener("change", (e) => {
+    let isAwake = false;
+    let isStarted = false;
+    let currentStream = null;
+    let pendingAppIdea = "Smart App or Game";
+    let memories = JSON.parse(localStorage.getItem("mazl_memories") || "[]");
+
+    const savedAvatar = localStorage.getItem("mazl_avatar");
+    if (savedAvatar) orb.style.backgroundImage = "url(" + savedAvatar + ")";
+
+    picPicker.addEventListener("change", function(e) {
       const f = e.target.files[0]; if (!f) return;
       const r = new FileReader();
-      r.onload = () => { localStorage.setItem("mazl_avatar", r.result); orb.style.backgroundImage = `url(${r.result})`; speak("Done Sir! Maine moon ki jagah yeh naya icon laga diya hai."); };
+      r.onload = function() {
+        localStorage.setItem("mazl_avatar", r.result);
+        orb.style.backgroundImage = "url(" + r.result + ")";
+        speak("Done Sir! Maine moon ki jagah yeh naya icon laga diya hai.");
+      };
       r.readAsDataURL(f);
     });
-    voicePicker.addEventListener("change", (e) => {
+
+    voicePicker.addEventListener("change", function(e) {
       const f = e.target.files[0]; if (!f) return;
       const r = new FileReader();
-      r.onload = () => { localStorage.setItem("mazl_voice_sample", r.result); speak(`Done Sir! Sample file ${f.name} save ho gayi hai.`); };
+      r.onload = function() {
+        localStorage.setItem("mazl_voice_sample", r.result);
+        speak("Done Sir! Sample file " + f.name + " save ho gayi hai.");
+      };
       r.readAsDataURL(f);
     });
-    importPicker.addEventListener("change", (e) => {
+
+    importPicker.addEventListener("change", function(e) {
       const f = e.target.files[0]; if (!f) return;
       const r = new FileReader();
-      r.onload = () => { try { const d = JSON.parse(r.result); if (d.memories) { memories = d.memories; localStorage.setItem("mazl_memories", JSON.stringify(memories)); } speak("File transfer complete Sir!"); } catch (err) { speak("Sir, yeh file sahi nahi hai."); } };
+      r.onload = function() {
+        try {
+          const d = JSON.parse(r.result);
+          if (d.memories) {
+            memories = d.memories;
+            localStorage.setItem("mazl_memories", JSON.stringify(memories));
+          }
+          speak("File transfer complete Sir!");
+        } catch (err) {
+          speak("Sir, yeh file sahi nahi hai.");
+        }
+      };
       r.readAsText(f);
     });
 
-    function setMood(m, c, s) { document.documentElement.style.setProperty("--glow", c); document.documentElement.style.setProperty("--glow-soft", s); moodEl.textContent = `● Mood: ${m} | Active`; }
+    function setMood(m, c, s) {
+      document.documentElement.style.setProperty("--glow", c);
+      document.documentElement.style.setProperty("--glow-soft", s);
+      moodEl.textContent = "● Mood: " + m + " | Active";
+    }
+
     function speak(text) {
-      statusEl.textContent = text; window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      const fv = window.speechSynthesis.getVoices().find(v => /female|zira|jenny|aria|samantha|google uk english female|uzma|swara/i.test(v.name));
-      if (fv) u.voice = fv; u.pitch = 1.25; u.rate = 1.02;
-      u.onstart = () => orb.classList.add("speaking"); u.onend = () => orb.classList.remove("speaking");
-      window.speechSynthesis.speak(u);
+      statusEl.textContent = text;
+      if ("speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        const fv = window.speechSynthesis.getVoices().find(function(v) {
+          return /female|zira|jenny|aria|samantha|google uk english female|uzma|swara/i.test(v.name);
+        });
+        if (fv) u.voice = fv;
+        u.pitch = 1.25;
+        u.rate = 1.02;
+        u.onstart = function() { orb.classList.add("speaking"); };
+        u.onend = function() { orb.classList.remove("speaking"); };
+        window.speechSynthesis.speak(u);
+      }
     }
 
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    let recognition;
-    function activateMazl() {
-      if (!SpeechRecognition) { statusEl.textContent = "Please open in Google Chrome on Android, Sir."; return; }
-      if (!isStarted) {
-        isStarted = true; recognition = new SpeechRecognition(); recognition.continuous = false; recognition.interimResults = false;
-        recognition.onresult = async (e) => { const h = e.results[0][0].transcript.trim(); if (h) await processCommand(h); };
-        recognition.onend = () => { if (isStarted) setTimeout(() => { try { recognition.start(); } catch(e){} }, 250); };
-      }
-      isAwake = true; setMood("Happy", "#ffffff", "rgba(255,255,255,0.3)"); speak("Yes, Sir?");
-      try { recognition.start(); } catch(e){}
-    }
+    let recognition = null;
 
-    async function openCameraVision() {
-      try {
-        currentStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } } });
-        camVideo.srcObject = currentStream; camBox.style.display = "block";
-        speak("Camera vision khol diya hai Sir. Cheez samne rakhein, main translate kar rahi hoon...");
-        setTimeout(() => snapAndTranslate(), 3200);
-      } catch (err) { speak("Sir, Chrome mein camera permission allow karein."); }
-    }
-    
+    function activateMazl() {
+      isAwake = true;
+      
