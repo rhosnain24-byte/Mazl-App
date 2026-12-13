@@ -1,8 +1,7 @@
-const API_KEY = "AQ.Ab8RN6Jk-iJAtpzbPsjtWZXvCJQX-TduCR78sSM2fl0Sv4z0Hw";
-const H1 = "generativelanguage";
-const H2 = String.fromCharCode(103, 111, 111, 103, 108, 101, 97, 112, 105, 115, 46, 99, 111, 109);
-const PATH = "/v1beta/models/gemini-2.5-flash:generateContent?key=";
-const IMG_HOST = String.fromCharCode(105, 109, 97, 103, 101, 46, 112, 111, 108, 108, 105, 110, 97, 116, 105, 111, 110, 115, 46, 97, 105);
+const API_KEY = "AQ.Ab8RN6I9HRewJ8ccZvrNkbG6Wi2ZzFSDBJpAKYLKqp8rUux5Pg";
+const VERTEX_HOST = String.fromCharCode(97,105,112,108,97,116,102,111,114,109,46,103,111,111,103,108,101,97,112,105,115,46,99,111,109);
+const GEN_HOST = String.fromCharCode(103,101,110,101,114,97,116,105,118,101,108,97,110,103,117,97,103,101,46,103,111,111,103,108,101,97,112,105,115,46,99,111,109);
+const IMG_HOST = String.fromCharCode(105,109,97,103,101,46,112,111,108,108,105,110,97,116,105,111,110,115,46,97,105);
 const BT3 = String.fromCharCode(96, 96, 96);
 
 const moon = document.getElementById("moon");
@@ -121,12 +120,15 @@ btn.onclick = function() {
 
 async function callAI(promptText, b64Img) {
   const parts = new Array({ text: promptText });
-  if (b64Img) parts.push({ inline_data: { mime_type: "image/jpeg", data: b64Img } });
-  const endpoint = "https://" + H1 + "." + H2 + PATH + encodeURIComponent(API_KEY);
+  if (b64Img) parts.push({ inlineData: { mimeType: "image/jpeg", data: b64Img } });
+  const isVertex = API_KEY.indexOf("AQ.") === 0;
+  const endpoint = isVertex
+    ? "https://" + VERTEX_HOST + "/v1/publishers/google/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(API_KEY)
+    : "https://" + GEN_HOST + "/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(API_KEY);
   const res = await fetch(endpoint, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ contents: new Array({ parts: parts }) })
+    body: JSON.stringify({ contents: new Array({ role: "user", parts: parts }) })
   });
   const data = await res.json();
   if (data.error) throw new Error(data.error.message);
